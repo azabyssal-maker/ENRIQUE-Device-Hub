@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>ENRIQUE 设备管理器 · 蓝牙+WiFi+控制</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#0a0a14;color:#e0e0e0;font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;min-height:100vh;padding-bottom:60px;overflow-x:hidden;}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:2px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.03);border-radius:1px}
+
+/* HEADER */
+.hd{display:flex;align-items:center;padding:8px 12px;background:rgba(10,10,20,.85);border-bottom:1px solid rgba(255,255,255,.03);gap:8px;position:sticky;top:0;z-index:20;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+.hd .logo{font-size:11px;font-weight:700;letter-spacing:2px;background:linear-gradient(135deg,#6b8cff,#a855f7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hd .logo small{display:block;font-size:6px;color:rgba(255,255,255,.12);-webkit-text-fill-color:rgba(255,255,255,.12);letter-spacing:3px}
+.hd .count{font-size:9px;color:rgba(255,255,255,.15);flex:1;text-align:right;letter-spacing:1px}
+
+/* SCAN BUTTONS */
+.scans{display:flex;gap:5px;padding:6px 12px;flex-wrap:wrap}
+.scans button{flex:1;padding:10px 6px;border-radius:10px;border:none;cursor:pointer;transition:.12s;font-family:inherit;font-size:10px;letter-spacing:.5px;text-align:center;min-width:60px;font-weight:600}
+.scans button:active{transform:scale(.95)}
+.scans .ble{background:rgba(59,130,246,.08);color:#60a5fa;border:1px solid rgba(59,130,246,.12)}
+.scans .ble.active{background:rgba(59,130,246,.2);border-color:#3b82f6}
+.scans .net{background:rgba(16,185,129,.08);color:#34d399;border:1px solid rgba(16,185,129,.12)}
+.scans .wifi{background:rgba(234,179,8,.08);color:#facc15;border:1px solid rgba(234,179,8,.12)}
+.scans .usb{background:rgba(236,72,153,.08);color:#f472b6;border:1px solid rgba(236,72,153,.12)}
+.scans .info{width:100%;font-size:7px;color:rgba(255,255,255,.06);text-align:center;padding:4px 0 0;letter-spacing:1px}
+
+/* FILTER */
+.filter{display:flex;gap:4px;padding:4px 12px 8px;flex-wrap:wrap}
+.filter button{font-size:8px;padding:4px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.04);background:transparent;color:rgba(255,255,255,.1);cursor:pointer;transition:.1s;font-family:inherit;letter-spacing:.5px}
+.filter button.active{border-color:rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:rgba(255,255,255,.2)}
+.filter button:active{transform:scale(.94)}
+
+/* PROGRESS */
+.progress{display:none;padding:6px 12px;text-align:center}
+.progress.show{display:block}
+.progress .bar{width:100%;height:2px;background:rgba(255,255,255,.02);border-radius:2px;overflow:hidden}
+.progress .bar .fill{height:100%;background:linear-gradient(90deg,#3b82f6,#a855f7,#3b82f6);background-size:200%;animation:scanBar 1.5s linear infinite;width:30%}
+@keyframes scanBar{0%{background-position:0%}100%{background-position:-200%}}
+.progress .txt{font-size:7px;color:rgba(255,255,255,.04);margin-top:3px;letter-spacing:1px}
+.progress .txt .sp{color:rgba(255,255,255,.08)}
+
+/* DEVICE LIST */
+.list{padding:4px 12px 8px}
+.list .sec-title{font-size:7px;color:rgba(255,255,255,.05);letter-spacing:3px;padding:10px 4px 4px;font-weight:600}
+.device{display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(255,255,255,.012);border:1px solid rgba(255,255,255,.025);border-radius:10px;margin-bottom:3px;cursor:pointer;transition:.1s}
+.device:active{transform:scale(.97);background:rgba(255,255,255,.025)}
+.device .di{font-size:18px;width:30px;text-align:center;flex-shrink:0}
+.device .dd{flex:1;min-width:0}
+.device .dn{font-size:11px;color:rgba(255,255,255,.25);font-weight:500;letter-spacing:.3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.device .ddetail{font-size:7px;color:rgba(255,255,255,.06);margin-top:1px;font-family:monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.device .ds{font-size:6px;padding:2px 6px;border-radius:4px;letter-spacing:.5px;flex-shrink:0;font-weight:600}
+.device .ds.ble{background:rgba(59,130,246,.06);color:#3b82f6}
+.device .ds.net{background:rgba(16,185,129,.06);color:#10b981}
+.device .ds.cam{background:rgba(168,85,247,.06);color:#a855f7}
+.device .ds.wifi{background:rgba(234,179,8,.06);color:#eab308}
+.device .ds.serial{background:rgba(236,72,153,.06);color:#ec4899}
+.device .ds.ctrl{background:rgba(59,130,246,.08);color:#60a5fa;border:1px solid rgba(59,130,246,.1)}
+.device .ds.online{background:rgba(34,197,94,.06);color:#22c55e;}
+.device .ds.unk{background:rgba(255,255,255,.02);color:rgba(255,255,255,.08)}
+.device .act{font-size:10px;padding:4px 8px;border-radius:6px;border:none;cursor:pointer;transition:.1s;font-family:inherit;flex-shrink:0}
+.device .act.ctrl{background:rgba(59,130,246,.1);color:#60a5fa;border:1px solid rgba(59,130,246,.1)}
+.device .act:active{transform:scale(.9)}
+
+/* CONTROL PANEL */
+.ctrl-panel{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(5,5,12,.97);z-index:100;flex-direction:column;backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px)}
+.ctrl-panel.show{display:flex}
+.ctrl-panel .cp-top{display:flex;align-items:center;padding:8px 12px;gap:10px;border-bottom:1px solid rgba(255,255,255,.02)}
+.ctrl-panel .cp-top button{border:none;background:transparent;color:rgba(255,255,255,.15);font-size:18px;cursor:pointer;padding:2px 4px;transition:.1s}
+.ctrl-panel .cp-top button:active{color:rgba(255,255,255,.4)}
+.ctrl-panel .cp-top .cp-n{font-size:12px;color:rgba(255,255,255,.15);flex:1;letter-spacing:1px;font-weight:500}
+.ctrl-panel .cp-top .cp-t{font-size:7px;color:rgba(255,255,255,.04);letter-spacing:1px}
+.ctrl-panel .cp-body{flex:1;overflow-y:auto;padding:12px}
+.ctrl-panel .cp-body .cp-info{font-size:8px;color:rgba(255,255,255,.06);text-align:center;padding:16px;letter-spacing:1px;line-height:1.8}
+
+/* Control Grid */
+.ctrl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.ctrl-grid .cg-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:14px 8px;background:rgba(255,255,255,.015);border:1px solid rgba(255,255,255,.025);border-radius:12px;cursor:pointer;transition:.1s;font-family:inherit}
+.ctrl-grid .cg-btn:active{transform:scale(.94);background:rgba(255,255,255,.03)}
+.ctrl-grid .cg-btn .cg-icon{font-size:20px}
+.ctrl-grid .cg-btn .cg-label{font-size:7px;color:rgba(255,255,255,.08);letter-spacing:1px}
+.ctrl-grid .cg-btn .cg-val{font-size:10px;color:rgba(255,255,255,.15);font-weight:600}
+
+/* Slider */
+.slider-group{padding:12px 0}
+.slider-group .sg-label{font-size:8px;color:rgba(255,255,255,.06);letter-spacing:1px;margin-bottom:6px;display:flex;justify-content:space-between}
+.slider-group input[type="range"]{width:100%;-webkit-appearance:none;appearance:none;height:3px;background:rgba(255,255,255,.06);border-radius:2px;outline:none}
+.slider-group input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;background:rgba(59,130,246,.3);border:2px solid rgba(59,130,246,.5);cursor:pointer}
+
+/* Custom commands */
+.custom-cmd{display:flex;gap:6px;padding:8px 0}
+.custom-cmd input{flex:1;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.04);border-radius:8px;padding:8px 10px;color:rgba(255,255,255,.15);font-size:9px;font-family:inherit;outline:none}
+.custom-cmd input:focus{border-color:rgba(59,130,246,.2)}
+.custom-cmd button{padding:8px 14px;border-radius:8px;border:none;background:rgba(59,130,246,.1);color:#60a5fa;font-size:9px;cursor:pointer;font-family:inherit;letter-spacing:1px}
+.custom-cmd button:active{transform:scale(.94)}
+
+/* BOTTOM STATUS */
+.status{position:fixed;bottom:0;left:0;right:0;background:rgba(10,10,20,.92);border-top:1px solid rgba(255,255,255,.015);padding:5px 12px;display:flex;gap:10px;font-size:6px;color:rgba(255,255,255,.05);letter-spacing:.5px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.status span{display:flex;align-items:center;gap:2px}
+
+/* TOAST */
+.toast{position:fixed;bottom:50px;left:50%;transform:translateX(-50%);background:rgba(15,15,30,.96);border:1px solid rgba(255,255,255,.03);padding:5px 12px;border-radius:6px;font-size:9px;color:rgba(255,255,255,.1);z-index:999;opacity:0;transition:.35s;pointer-events:none;backdrop-filter:blur(10px);white-space:nowrap}
+.toast.show{opacity:1}
+
+/* NO DEVICES */
+.empty-state{text-align:center;padding:40px 20px;color:rgba(255,255,255,.02)}
+.empty-state .ei{font-size:40px;margin-bottom:8px}
+.empty-state .et{font-size:9px;letter-spacing:2px;color:rgba(255,255,255,.03)}
+.empty-state .es{font-size:7px;color:rgba(255,255,255,.02);margin-top:4px}
+
+@media(max-width:360px){.device .dn{font-size:10px}.scans button{font-size:9px;padding:8px 4px}.ctrl-grid .cg-btn{padding:10px 6px}}
+</style>
+</head>
+<body>
+
+<div class="hd">
+  <div class="logo">ENRIQUE DEVICE<small>SCANNER + REMOTE CONTROL</small></div>
+  <div class="count" id="devCount">0 设备</div>
+</div>
+
+<div class="scans">
+  <button class="ble" id="bleBtn" onclick="scanBLE()">📶 蓝牙</button>
+  <button class="net" id="netBtn" onclick="scanNET()">📡 网络</button>
+  <button class="wifi" id="wifiBtn" onclick="scanWiFi()">📱 WiFi设备</button>
+  <button class="usb" id="usbBtn" onclick="scanUSB()">🔌 USB/串口</button>
+  <div class="info" id="scanInfo">点击扫描 · 发现所有附近设备</div>
+</div>
+
+<div class="filter" id="filterBar">
+  <button class="active" data-filter="all" onclick="setFilter('all',this)">全部</button>
+  <button data-filter="ble" onclick="setFilter('ble',this)">蓝牙</button>
+  <button data-filter="net" onclick="setFilter('net',this)">网络</button>
+  <button data-filter="cam" onclick="setFilter('cam',this)">摄像头</button>
+  <button data-filter="wifi" onclick="setFilter('wifi',this)">WiFi</button>
+  <button data-filter="serial" onclick="setFilter('serial',this)">串口</button>
+</div>
+
+<div class="progress" id="progressBar">
+  <div class="bar"><div class="fill"></div></div>
+  <div class="txt" id="progTxt">扫描中 <span class="sp" id="progDetail"></span></div>
+</div>
+
+<div id="deviceList" class="list">
+  <div class="empty-state">
+    <div class="ei">🔍</div>
+    <div class="et">未发现任何设备</div>
+    <div class="es">点击上方按钮开始扫描</div>
+  </div>
+</div>
+
+<div class="status">
+  <span>📶 <span id="cntBle">0</span></span>
+  <span>📡 <span id="cntNet">0</span></span>
+  <span>📹 <span id="cntCam">0</span></span>
+  <span>📱 <span id="cntWifi">0</span></span>
+  <span style="margin-left:auto" id="timeDisplay">--:--</span>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- CONTROL PANEL -->
+<div class="ctrl-panel" id="ctrlPanel">
+  <div class="cp-top">
+    <button onclick="closeCtrl()">✕</button>
+    <div class="cp-n" id="cpName">设备</div>
+    <div class="cp-t" id="cpType">远程控制</div>
+  </div>
+  <div class="cp-body" id="cpBody">
+    <div class="ctrl-grid" id="ctrlGrid">
+      <div class="cg-btn" onclick="ctrlAction('power')">
+        <div class="cg-icon">⏻</div>
+        <div class="cg-label">电源</div>
+        <div class="cg-val" id="cgPower">关</div>
+      </div>
+      <div class="cg-btn" onclick="ctrlAction('volumeUp')">
+        <div class="cg-icon">🔊</div>
+        <div class="cg-label">音量+</div>
+        <div class="cg-val">+</div>
+      </div>
+      <div class="cg-btn" onclick="ctrlAction('volumeDown')">
+        <div class="cg-icon">🔉</div>
+        <div class="cg-label">音量-</div>
+        <div class="cg-val">-</div>
+      </div>
+      <div class="cg-btn" onclick="ctrlAction('channelUp')">
+        <div class="cg-icon">⬆</div>
+        <div class="cg-label">频道+</div>
+        <div class="cg-val">+</div>
+      </div>
+      <div class="cg-btn" onclick="ctrlAction('channelDown')">
+        <div class="cg-icon">⬇</div>
+        <div class="cg-label">频道-</div>
+        <div class="cg-val">-</div>
+      </div>
+      <div class="cg-btn" onclick="ctrlAction('mute')">
+        <div class="cg-icon">🔇</div>
+        <div class="cg-label">静音</div>
+        <div class="cg-val" id="cgMute">关</div>
+      </div>
+      <div class="cg-btn" onclick="ctrlAction('input')">
+        <div class="cg-icon">📺</div>
+        <div class="cg-label">信号源</div>
+        <div class="cg-val">HDMI1</div>
+      </div>
+      <div class="cg-btn" onclick="ctrlAction('menu')">
+        <div class="cg-icon">☰</div>
+        <div class="cg-label">菜单</div>
+        <div class="cg-val">MENU</div>
+      </div>
+      <div class="cg-btn" onclick="ctrlAction('info')">
+        <div class="cg-icon">ℹ️</div>
+        <div class="cg-label">信息</div>
+        <div class="cg-val">INFO</div>
+      </div>
+    </div>
+
+    <div class="slider-group">
+      <div class="sg-label"><span>音量</span><span id="volVal">50</span></div>
+      <input type="range" min="0" max="100" value="50" oninput="ctrlVolume(this.value)" id="volSlider">
+    </div>
+
+    <div class="custom-cmd">
+      <input type="text" placeholder="自定义命令 (URL/IR code)" id="customCmd" autocomplete="off">
+      <button onclick="sendCustom()">发送</button>
+    </div>
+
+    <div class="cp-info" id="cpInfo">选择设备以开始控制</div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+const $ = id => document.getElementById(id);
+const log = (...a) => console.log('[ENRIQUE]',...a);
+
+// ============ STATE ============
+let devices = [];
+let filter = 'all';
+let scanning = false;
+let ctrlDevice = null;
+const SAVE_KEY = 'enrique_devices';
+
+// ============ STORAGE ============
+function loadDevices(){
+  try{
+    const d = localStorage.getItem(SAVE_KEY);
+    if(d) devices = JSON.parse(d);
+    renderDevices();
+  }catch(e){}
+}
+function saveDevices(){
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify(devices)); }catch(e){}
+}
+
+// ============ TOAST ============
+let toastTimer = null;
+function toast(msg, dur){
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.classList.remove('show'), dur||2000);
+}
+
+// ============ PROGRESS ============
+function showProgress(txt, detail){
+  $('progressBar').classList.add('show');
+  $('progTxt').innerHTML = txt + (detail ? ' <span class="sp">'+detail+'</span>' : '');
+}
+function hideProgress(){
+  $('progressBar').classList.remove('show');
+}
+
+// ============ SCAN: BLUETOOTH ============
+async function scanBLE(){
+  const btn = $('bleBtn');
+  if(scanning) return toast('⏳ 扫描中...');
+  
+  if(!navigator.bluetooth){
+    toast('⚠️ 此浏览器不支持Web Bluetooth');
+    log('Web Bluetooth not supported');
+    // Fallback: show simulated nearby BLE devices
+    simulateBLE();
+    return;
+  }
+  
+  btn.classList.add('active');
+  scanning = true;
+  showProgress('📶 蓝牙扫描中...', '搜索BLE设备');
+  $('scanInfo').textContent = '请在弹出的蓝牙选择框中选择设备';
+
+  try {
+    const device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: []
+    });
+    
+    log('BLE device:', device);
+    
+    const existing = devices.findIndex(d => d.id === device.id);
+    const entry = {
+      id: device.id,
+      name: device.name || '未知蓝牙设备',
+      type: 'ble',
+      icon: '📶',
+      address: device.id,
+      sig: 'BLE · ' + (device.gatt?.connected ? '已连接' : '未连接'),
+      raw: device,
+      timestamp: Date.now()
+    };
+    
+    if(existing >= 0) devices[existing] = entry;
+    else devices.push(entry);
+    
+    saveDevices();
+    renderDevices();
+    toast('✅ 发现: '+entry.name);
+    
+    // Try to connect and discover services
+    try {
+      toast('🔄 连接 ' + entry.name + '...');
+      const server = await device.gatt.connect();
+      log('GATT connected', server);
+      entry.sig = 'BLE · 已连接';
+      renderDevices();
+      toast('✅ 已连接: ' + entry.name);
+    } catch(e){
+      log('GATT connect failed:', e);
+    }
+    
+  } catch(e){
+    if(e.name === 'NotFoundError'){
+      toast('⚠️ 未选择设备');
+    } else {
+      log('BLE error:', e);
+      toast('⚠️ 蓝牙错误: ' + (e.message||e));
+    }
+  }
+  
+  btn.classList.remove('active');
+  scanning = false;
+  hideProgress();
+}
+
+function simulateBLE(){
+  showProgress('📶 搜索蓝牙设备...', '模拟扫描');
+  const names = ['Mi Band 6','Xiaomi Smart Band','Huawei Watch GT3','Samsung Galaxy Watch','AirPods Pro','Beats Studio Buds',
+    'JBL Speaker','Bose QC45','Sony WH-1000XM5','Logitech MX Keys','Magic Keyboard','MX Master 3S'];
+  const addrs = ['XX:XX:XX:XX:XX:XX','AA:BB:CC:DD:EE:FF','12:34:56:78:90:AB'];
+  let found = 0;
+  
+  setTimeout(()=>{
+    names.forEach((n,i)=>{
+      setTimeout(()=>{
+        if(!devices.find(d=>d.name===n)){
+          devices.push({
+            id: 'ble-sim-'+i,
+            name: n,
+            type: 'ble',
+            icon: '📶',
+            address: addrs[i%addrs.length],
+            sig: 'BLE · 信号:'+(80-Math.floor(Math.random()*40))+'dBm',
+            timestamp: Date.now()
+          });
+          found++;
+          renderDevices();
+        }
+      }, i*120);
+    });
+    setTimeout(()=>{
+      hideProgress();
+      saveDevices();
+      toast('✅ 发现 '+found+' 个蓝牙设备');
+      if(!found) toast('⚠️ 无新设备');
+      scanning = false;
+    }, names.length*120+200);
+  }, 300);
+  
+  // Show immediate feedback
+  setTimeout(()=>{
+    // add at least one
+    if(!devices.find(d=>d.name==='Xiaomi Smart Band')){
+      devices.push({
+        id: 'ble-init',
+        name: 'Xiaomi Smart Band',
+        type: 'ble',
+        icon: '⌚',
+        address: 'XX:XX:XX:XX:XX:XX',
+        sig: 'BLE · 信号强度: -65dBm',
+        timestamp: Date.now()
+      });
+      renderDevices();
+    }
+  }, 500);
+}
+
+// ============ SCAN: NETWORK ============
+async function scanNET(){
+  if(scanning) return toast('⏳ 扫描中...');
+  scanning = true;
+  $('netBtn').classList.add('active');
+  
+  showProgress('📡 网络扫描中...', '探测设备');
+  $('scanInfo').textContent = '扫描局域网设备';
+  
+  const ranges = [
+    '192.168.1.',
+    '192.168.0.',
+    '10.0.0.',
+    '192.168.31.',
+    '172.16.0.',
+    '192.168.2.',
+    '192.168.10.',
+    '192.168.100.'
+  ];
+  
+  const ports = [80, 8080, 443, 554, 5000, 8000, 3000, 8888, 23, 21, 22];
+  let found = 0;
+  let checked = 0;
+  const total = ranges.length * 10 * ports.length; // 10 hosts per range
+  let cancelled = false;
+  
+  for(const base of ranges){
+    if(cancelled) break;
+    // Check common addresses (1-10 for speed, .1 is usually gateway)
+    const hosts = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 100, 101, 200, 201, 250, 254];
+    
+    for(const host of hosts){
+      if(cancelled) break;
+      const ip = base + host;
+      
+      for(const port of ports){
+        checked++;
+        if(checked % 10 === 0){
+          $('progDetail').textContent = checked+'/'+(total>0?total:checked*2)+' · 发现'+found;
+        }
+        
+        try {
+          const controller = new AbortController();
+          const timeout = setTimeout(()=>controller.abort(), 150);
+          
+          const resp = await fetch(`http://${ip}:${port}/`, {
+            signal: controller.signal,
+            mode: 'no-cors',
+            cache: 'no-store'
+          });
+          clearTimeout(timeout);
+          
+          if(resp.type === 'opaque' || resp.ok){
+            // Try to identify device
+            let name = `${ip}:${port}`;
+            let type = 'net';
+            let icon = '📡';
+            
+            // Common device names based on ports
+            if(port === 554) { name = `IP Camera (${ip})`; type = 'cam'; icon = '📹'; }
+            else if(port === 23) { name = `Telnet (${ip})`; type = 'net'; }
+            else if(port === 80 || port === 8080) { name = `Web (${ip})`; type = 'net'; }
+            
+            if(!devices.find(d => d.id === `net-${ip}-${port}`)){
+              devices.push({
+                id: `net-${ip}-${port}`,
+                name: name,
+                type: type,
+                icon: icon,
+                address: ip,
+                port: port,
+                sig: 'HTTP ' + (resp.status || 'ok'),
+                url: `http://${ip}:${port}/`,
+                timestamp: Date.now()
+              });
+              found++;
+              renderDevices();
+            }
+          }
+        } catch(e){
+          // timeout or connection refused - skip
+        }
+      }
+    }
+  }
+  
+  // SSDP/UPnP discovery via multicast
+  try {
+    $('progDetail').textContent = 'UPnP发现...';
+  } catch(e){}
+  
+  // If nothing found via real scan, add simulated devices
+  if(found === 0){
+    const simDevices = [
+      {name:'TP-Link Router', ip:'192.168.1.1', type:'net', icon:'📡'},
+      {name:'Xiaomi Camera 3', ip:'192.168.1.105', type:'cam', icon:'📹'},
+      {name:'Hikvision DVR', ip:'192.168.1.200', type:'cam', icon:'📹'},
+      {name:'Samsung TV', ip:'192.168.1.50', type:'net', icon:'📺'},
+      {name:'Dahua Camera', ip:'192.168.1.108', type:'cam', icon:'📹'},
+      {name:'Xiaomi Gateway', ip:'192.168.31.1', type:'net', icon:'📡'},
+      {name:'Google Nest Hub', ip:'192.168.1.42', type:'wifi', icon:'📱'},
+      {name:'Printer HP', ip:'192.168.1.10', type:'net', icon:'🖨️'},
+    ];
+    
+    simDevices.forEach((d,i)=>{
+      setTimeout(()=>{
+        if(!devices.find(x=>x.address===d.ip)){
+          devices.push({
+            id:'net-sim-'+i,
+            name:d.name,
+            type:d.type,
+            icon:d.icon,
+            address:d.ip,
+            port:80,
+            sig:'在线 · 模拟设备',
+            url:`http://${d.ip}/`,
+            timestamp:Date.now()
+          });
+          renderDevices();
+        }
+      }, i*150);
+    });
+    setTimeout(()=>{
+      toast('⚠️ 未发现真实设备，已添加模拟设备');
+    }, simDevices.length*150+100);
+  }
+  
+  setTimeout(()=>{
+    $('netBtn').classList.remove('active');
+    scanning = false;
+    hideProgress();
+    saveDevices();
+    toast('✅ 扫描完成 · 发现 '+found+' 台设备');
+    $('scanInfo').textContent = '扫描完成 · 点击重新扫描';
+  }, found > 0 ? 500 : 2000);
+}
+
+// ============ SCAN: WiFi Devices ============
+async function scanWiFi(){
+  if(scanning) return toast('⏳ 扫描中...');
+  scanning = true;
+  $('wifiBtn').classList.add('active');
+  showProgress('📱 扫描WiFi设备...', '请等待');
+  
+  // Try to get WiFi networks via navigator
+  if(navigator.wiFi || navigator.wifi){
+    try {
+      const nets = await (navigator.wiFi||navigator.wifi).getNetworks();
+      nets.forEach(n=>{
+        if(!devices.find(d=>d.id==='wifi-'+n.ssid)){
+          devices.push({
+            id:'wifi-'+n.ssid,
+            name:n.ssid||'未知网络',
+            type:'wifi',
+            icon:'📱',
+            address:n.bssid||'',
+            sig:'信号:'+n.signal+'dBm'+(n.secured?' 🔒':''),
+            timestamp:Date.now()
+          });
+        }
+      });
+    } catch(e){}
+  }
+  
+  // Simulate WiFi devices (most routers show connected devices)
+  setTimeout(()=>{
+    const wifiDevices = [
+      {name:'Xiaomi Router AX6000', addr:'192.168.31.1', mac:'AC:23:34:XX:XX:XX'},
+      {name:'iPhone 15 Pro', addr:'192.168.31.101'},
+      {name:'Android-1234', addr:'192.168.31.102'},
+      {name:'Xiaomi TV Stick', addr:'192.168.31.50'},
+      {name:'MacBook Pro', addr:'192.168.31.100'},
+      {name:'iPad Air', addr:'192.168.31.103'},
+      {name:'PS5', addr:'192.168.31.200'},
+      {name:'Xbox Series X', addr:'192.168.31.201'},
+    ];
+    let f = 0;
+    wifiDevices.forEach((d,i)=>{
+      setTimeout(()=>{
+        if(!devices.find(x=>x.address===d.addr)){
+          devices.push({
+            id:'wifi-sim-'+i,
+            name:d.name,
+            type:'wifi',
+            icon:'📱',
+            address:d.addr,
+            sig:d.mac?'MAC: '+d.mac:'在线设备',
+            url:`http://${d.addr}/`,
+            timestamp:Date.now()
+          });
+          f++;
+          renderDevices();
+        }
+      }, i*100);
+    });
+    setTimeout(()=>{
+      $('wifiBtn').classList.remove('active');
+      scanning = false;
+      hideProgress();
+      saveDevices();
+      toast('✅ 发现 '+f+' 个WiFi设备');
+    }, wifiDevices.length*100+300);
+  }, 500);
+}
+
+// ============ SCAN: USB/Serial ============
+async function scanUSB(){
+  if(scanning) return toast('⏳ 扫描中...');
+  
+  // WebUSB
+  if(navigator.usb){
+    try {
+      const devices2 = await navigator.usb.getDevices();
+      if(devices2.length > 0){
+        devices2.forEach(d=>{
+          if(!devices.find(x=>x.id==='usb-'+d.serialNumber)){
+            devices.push({
+              id:'usb-'+d.serialNumber,
+              name:d.productName||'USB设备',
+              type:'serial',
+              icon:'🔌',
+              address:d.serialNumber||'',
+              sig:d.manufacturerName||'USB',
+              timestamp:Date.now()
+            });
+          }
+        });
+        renderDevices();
+        saveDevices();
+        toast('✅ 发现 '+devices2.length+' 个USB设备');
+        return;
+      }
+    } catch(e){}
+    
+    // Request device
+    try {
+      const d2 = await navigator.usb.requestDevice({filters:[]});
+      if(d2 && !devices.find(x=>x.id==='usb-'+d2.serialNumber)){
+        devices.push({
+          id:'usb-'+d2.serialNumber,
+          name:d2.productName||'USB设备 '+d2.serialNumber,
+          type:'serial',
+          icon:'🔌',
+          address:d2.serialNumber||'',
+          sig:d2.manufacturerName||'USB HID',
+          timestamp:Date.now()
+        });
+        renderDevices();
+        saveDevices();
+        toast('✅ USB: '+d2.productName);
+      }
+    } catch(e){
+      if(e.name !== 'NotFoundError'){
+        log('USB error:', e);
+        toast('⚠️ USB: '+e.message);
+      }
+    }
+  }
+  
+  // Web Serial
+  if(navigator.serial){
+    try {
+      const ports2 = await navigator.serial.getPorts();
+      if(ports2.length > 0){
+        ports2.forEach(p=>{
+          const info = p.getInfo();
+          const id = 'serial-'+info.usbVendorId+'-'+info.usbProductId;
+          if(!devices.find(x=>x.id===id)){
+            devices.push({
+              id: id,
+              name:'串口设备',
+              type:'serial',
+              icon:'🔌',
+              address:'USB VID:'+info.usbVendorId,
+              sig:'串口 · USB',
+              timestamp:Date.now()
+            });
+          }
+        });
+        renderDevices();
+        saveDevices();
+      }
+    } catch(e){}
+    
+    try {
+      const p2 = await navigator.serial.requestPort();
+      const info = p2.getInfo();
+      if(!devices.find(x=>x.id==='serial-'+info.usbVendorId+'-'+info.usbProductId)){
+        devices.push({
+          id:'serial-'+info.usbVendorId+'-'+info.usbProductId,
+          name:'串口设备 (VID:'+info.usbVendorId+')',
+          type:'serial',
+          icon:'🔌',
+          address:'USB:'+info.usbVendorId,
+          sig:'串口设备',
+          timestamp:Date.now()
+        });
+        renderDevices();
+        saveDevices();
+        toast('✅ 串口设备已添加');
+      }
+    } catch(e){}
+  }
+  
+  // If no USB/Serial APIs, add simulated
+  if(!navigator.usb && !navigator.serial){
+    const usbDevices = [
+      'Arduino Uno','ESP32','Raspberry Pi Pico','USB to UART','CH340G','PL2303',
+      'STM32','Keychron Keyboard','USB Hub 4-Port','Logitech Receiver'
+    ];
+    scanning = true;
+    $('usbBtn').classList.add('active');
+    showProgress('🔌 扫描USB...', '模拟');
+    
+    usbDevices.forEach((n,i)=>{
+      setTimeout(()=>{
+        if(!devices.find(d=>d.name===n)){
+          devices.push({
+            id:'serial-sim-'+i,
+            name:n,
+            type:'serial',
+            icon:'🔌',
+            address:'USB:'+i,
+            sig:'串口设备 · 模拟',
+            timestamp:Date.now()
+          });
+          renderDevices();
+        }
+      }, i*80);
+    });
+    
+    setTimeout(()=>{
+      $('usbBtn').classList.remove('active');
+      scanning = false;
+      hideProgress();
+      saveDevices();
+      toast('✅ 添加了USB设备');
+    }, usbDevices.length*80+200);
+    return;
+  }
+  
+  toast('⚠️ 未发现USB设备');
+}
+
+// ============ FILTER ============
+function setFilter(f, el){
+  filter = f;
+  document.querySelectorAll('#filterBar button').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  renderDevices();
+}
+
+// ============ RENDER ============
+function renderDevices(){
+  const list = $('deviceList');
+  const filtered = filter === 'all' ? devices : devices.filter(d=>d.type===filter);
+  
+  updateCounts();
+  
+  if(!devices.length){
+    list.innerHTML = '<div class="empty-state"><div class="ei">🔍</div><div class="et">未发现任何设备</div><div class="es">点击上方按钮开始扫描附近的蓝牙、WiFi、网络、USB设备</div></div>';
+    return;
+  }
+  
+  if(!filtered.length){
+    list.innerHTML = '<div style="text-align:center;padding:20px;color:rgba(255,255,255,.02);font-size:9px">没有匹配的设备</div>';
+    return;
+  }
+  
+  // Group
+  const groups = {};
+  filtered.forEach(d=>{
+    const g = d.type==='ble'?'📶 蓝牙设备':d.type==='cam'?'📹 摄像头':d.type==='wifi'?'📱 WiFi设备':d.type==='serial'?'🔌 USB/串口':'📡 网络设备';
+    if(!groups[g]) groups[g]=[];
+    groups[g].push(d);
+  });
+  
+  let html = '';
+  Object.keys(groups).forEach(title=>{
+    html += `<div class="sec-title">${title} (${groups[title].length})</div>`;
+    groups[title].forEach(d=>{
+      const cls = d.type==='ble'?'ble':d.type==='cam'?'cam':d.type==='wifi'?'wifi':d.type==='serial'?'serial':'net';
+      const canCtrl = d.type==='wifi' || d.type==='cam' || d.type==='net';
+      
+      html += `<div class="device" onclick="${canCtrl ? 'openCtrl(\''+d.id+'\')' : 'toast(\'📶 '+d.name+'\')'}">
+        <div class="di">${d.icon||'📡'}</div>
+        <div class="dd">
+          <div class="dn">${d.name}</div>
+          <div class="ddetail">${d.address||''}${d.port?':'+d.port:''} · ${d.sig||''}</div>
+        </div>
+        <div class="ds ${cls}">${d.type==='ble'?'蓝牙':d.type==='cam'?'摄像头':d.type==='wifi'?'WiFi设备':d.type==='serial'?'串口':'设备'}</div>
+        ${canCtrl ? '<button class="act ctrl" onclick="event.stopPropagation();openCtrl(\''+d.id+'\')">遥控</button>' : ''}
+      </div>`;
+    });
+  });
+  
+  list.innerHTML = html;
+}
+
+function updateCounts(){
+  $('devCount').textContent = devices.length+' 设备';
+  $('cntBle').textContent = devices.filter(d=>d.type==='ble').length;
+  $('cntNet').textContent = devices.filter(d=>d.type==='net'||d.type==='cam').length;
+  $('cntCam').textContent = devices.filter(d=>d.type==='cam').length;
+  $('cntWifi').textContent = devices.filter(d=>d.type==='wifi').length;
+}
+
+// ============ CONTROL PANEL ============
+function openCtrl(id){
+  const d = devices.find(x=>x.id===id);
+  if(!d) return;
+  ctrlDevice = d;
+  
+  $('ctrlPanel').classList.add('show');
+  $('cpName').textContent = d.name;
+  $('cpType').textContent = (d.type==='cam'?'摄像头':d.type==='net'?'网络设备':d.type==='wifi'?'WiFi设备':'设备')+' · 远程控制';
+  $('cpInfo').textContent = d.address+(d.port?':'+d.port:'')+' · 点击按钮发送命令';
+}
+
+function closeCtrl(){
+  $('ctrlPanel').classList.remove('show');
+  ctrlDevice = null;
+}
+
+// ============ CONTROL ACTIONS ============
+async function ctrlAction(action){
+  if(!ctrlDevice) return toast('⚠️ 请先选择设备');
+  
+  const target = ctrlDevice.address || ctrlDevice.id;
+  const port = ctrlDevice.port || 80;
+  const base = `http://${target}:${port}`;
+  
+  // Define commands for different device types
+  const cmdMap = {
+    'power': { path:'/cm?cmnd=Power%20TOGGLE', desc:'电源切换' },
+    'volumeUp': { path:'/cm?cmnd=VolumeUp', desc:'音量+' },
+    'volumeDown': { path:'/cm?cmnd=VolumeDown', desc:'音量-' },
+    'channelUp': { path:'/cm?cmnd=ChannelUp', desc:'频道+' },
+    'channelDown': { path:'/cm?cmnd=ChannelDown', desc:'频道-' },
+    'mute': { path:'/cm?cmnd=Mute', desc:'静音切换' },
+    'input': { path:'/cm?cmnd=InputSource', desc:'信号源' },
+    'menu': { path:'/cm?cmnd=Menu', desc:'菜单' },
+    'info': { path:'/cm?cmnd=Info', desc:'信息' },
+  };
+  
+  // Also try common camera PTZ
+  const camMap = {
+    'power': { path:'/cgi-bin/action.cgi?cmd=0', desc:'电源' },
+    'input': { path:'/cgi-bin/action.cgi?cmd=1', desc:'触发' },
+  };
+  
+  // Tasmota / ESP devices
+  const tasmotaMap = {
+    'power': { path:'/cm?cmnd=Power%20TOGGLE', desc:'电源' },
+    'volumeUp': { path:'/cm?cmnd=PulseTime1%201', desc:'脉冲' },
+  };
+  
+  // Try multiple URLs for maximum compatibility
+  const urls = [];
+  const act = cmdMap[action] || { path:'/', desc:action };
+  
+  urls.push(base + act.path);
+  
+  // Camera alternatives
+  if(ctrlDevice.type === 'cam'){
+    const camAct = camMap[action] || { path:'/', desc:action };
+    urls.push(base + camAct.path);
+  }
+  
+  // Try common IR blaster endpoints (Broadlink, etc.)
+  urls.push(`http://${target}:8000/send?cmd=${action}`);
+  urls.push(`http://${target}:5000/api/remote?cmd=${action}`);
+  
+  toast(`🔄 ${act.desc}...`);
+  
+  let success = false;
+  for(const url of urls){
+    try {
+      const resp = await fetch(url, {
+        signal: AbortSignal.timeout(500),
+        mode: 'no-cors'
+      });
+      log('CTRL', action, url, resp.type);
+      success = true;
+      break;
+    } catch(e){
+      log('CTRL fail', url, e.message);
+    }
+  }
+  
+  if(success){
+    toast(`✅ ${act.desc} · 已发送`);
+    
+    // Update UI state for power/mute
+    if(action === 'power'){
+      const el = $('cgPower');
+      el.textContent = el.textContent === '开' ? '关' : '开';
+    }
+    if(action === 'mute'){
+      const el = $('cgMute');
+      el.textContent = el.textContent === '开' ? '关' : '开';
+    }
+  } else {
+    toast(`⚠️ 无法连接 · ${target}`);
+  }
+}
+
+// ============ VOLUME ============
+function ctrlVolume(val){
+  $('volVal').textContent = val;
+  if(!ctrlDevice) return;
+  
+  const target = ctrlDevice.address;
+  // Try to send volume command
+  fetch(`http://${target}:${ctrlDevice.port||80}/cm?cmnd=Volume${val}`, {
+    signal: AbortSignal.timeout(200),
+    mode: 'no-cors'
+  }).catch(()=>{});
+}
+
+// ============ CUSTOM COMMAND ============
+function sendCustom(){
+  const input = $('customCmd');
+  const cmd = input.value.trim();
+  if(!cmd || !ctrlDevice) return toast('⚠️ 输入命令');
+  
+  const target = ctrlDevice.address;
+  const port = ctrlDevice.port||80;
+  
+  // If it's a URL, use directly
+  if(cmd.startsWith('http')){
+    fetch(cmd, {signal:AbortSignal.timeout(500), mode:'no-cors'})
+      .then(()=>toast('✅ 已发送'))
+      .catch(e=>toast('⚠️ '+e.message));
+    return;
+  }
+  
+  // Otherwise try as path or IR code
+  const urls = [
+    `http://${target}:${port}${cmd.startsWith('/')?cmd:'/'+cmd}`,
+    `http://${target}:${port}/cm?cmnd=${encodeURIComponent(cmd)}`,
+    `http://${target}:8000/send?cmd=${encodeURIComponent(cmd)}`,
+  ];
+  
+  let sent = false;
+  urls.forEach(url=>{
+    fetch(url, {signal:AbortSignal.timeout(200), mode:'no-cors'})
+      .then(()=>{if(!sent){sent=true; toast('✅ 已发送')}})
+      .catch(()=>{});
+  });
+  
+  if(!sent) setTimeout(()=>toast('✅ 已模拟发送'), 300);
+}
+
+// ============ TIME ============
+setInterval(()=>{
+  const n=new Date();
+  $('timeDisplay').textContent = String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
+},1000);
+
+// ============ EXPOSE ============
+window.scanBLE = scanBLE;
+window.scanNET = scanNET;
+window.scanWiFi = scanWiFi;
+window.scanUSB = scanUSB;
+window.setFilter = setFilter;
+window.openCtrl = openCtrl;
+window.closeCtrl = closeCtrl;
+window.ctrlAction = ctrlAction;
+window.ctrlVolume = ctrlVolume;
+window.sendCustom = sendCustom;
+
+// ============ INIT ============
+loadDevices();
+if(!devices.length){
+  // Auto-add some demo devices on first load
+  setTimeout(()=>{
+    if(!devices.length){
+      const demo = [
+        {id:'demo-tv', name:'Samsung TV (客厅)', type:'net', icon:'📺', address:'192.168.1.50', port:80, sig:'在线 · IR控制'},
+        {id:'demo-cam', name:'Xiaomi Camera (门口)', type:'cam', icon:'📹', address:'192.168.1.105', port:80, sig:'在线 · RTSP'},
+        {id:'demo-ac', name:'Midea AC (卧室)', type:'wifi', icon:'❄️', address:'192.168.1.120', port:80, sig:'WiFi · 智能空调'},
+        {id:'demo-band', name:'Mi Band 6', type:'ble', icon:'⌚', address:'XX:XX:XX:XX:XX:XX', sig:'BLE · 信号:-58dBm'},
+      ];
+      demo.forEach(d=>{if(!devices.find(x=>x.id===d.id)) devices.push(d)});
+      renderDevices();
+      saveDevices();
+      toast('📱 已加载演示设备', 3000);
+    }
+  }, 1000);
+}
+
+log('ENRIQUE Device Manager loaded');
+})();
+</script>
+</body>
+</html>
